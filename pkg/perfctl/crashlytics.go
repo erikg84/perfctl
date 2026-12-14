@@ -27,6 +27,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -125,13 +126,7 @@ func FindGoogleCredentials(getenv func(string) string, hc *http.Client) (*Google
 			problems = append(problems, n+": "+err.Error())
 		}
 	}
-	adc := ""
-	if d := getenv("CLOUDSDK_CONFIG"); d != "" {
-		adc = filepath.Join(d, "application_default_credentials.json")
-	} else if h := getenv("HOME"); h != "" {
-		adc = filepath.Join(h, ".config", "gcloud", "application_default_credentials.json")
-	}
-	if adc != "" {
+	if adc := adcPath(getenv, hostGOOS); adc != "" {
 		if _, err := os.Stat(adc); err == nil {
 			c, err := loadGoogleCredentials(adc, "adc", hc)
 			if err == nil {
@@ -256,18 +251,57 @@ type registryEntry struct {
 	FirebaseAppIDAndroid string `json:"firebase_app_id_android"`
 }
 
-// AppsFilePath is $FIREBASE_APPS_FILE or ~/.config/dallaslabs/firebase-apps.json.
+// AppsFilePath is $FIREBASE_APPS_FILE or ~/.config/dallaslabs/firebase-apps.json
+// (%USERPROFILE%\.config\dallaslabs\firebase-apps.json on Windows).
 func AppsFilePath(getenv func(string) string) string {
+	return appsFilePathFor(getenv, hostGOOS)
+}
+
+func appsFilePathFor(getenv func(string) string, goos string) string {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
 	if p := getenv(AppsFileEnv); p != "" {
 		return p
 	}
-	if h := getenv("HOME"); h != "" {
+	if h := homeDir(getenv, goos); h != "" {
 		return filepath.Join(h, ".config", "dallaslabs", "firebase-apps.json")
 	}
 	return ""
+}
+
+// hostGOOS is the platform used for default-path resolution (a variable so
+// tests can exercise the Windows logic on any host).
+var hostGOOS = runtime.GOOS
+
+// homeDir mirrors os.UserHomeDir through getenv: %USERPROFILE% on Windows
+// (HOME as a fallback for MSYS-style shells), $HOME elsewhere. Windows does
+// not set HOME.
+func homeDir(getenv func(string) string, goos string) string {
+	if goos == "windows" {
+		if h := getenv("USERPROFILE"); h != "" {
+			return h
+		}
+	}
+	return getenv("HOME")
+}
+
+// adcPath is gcloud's application-default credentials file: $CLOUDSDK_CONFIG,
+// else %APPDATA%\gcloud on Windows, else ~/.config/gcloud.
+func adcPath(getenv func(string) string, goos string) string {
+	dir := getenv("CLOUDSDK_CONFIG")
+	switch {
+	case dir != "":
+	case goos == "windows" && getenv("APPDATA") != "":
+		dir = filepath.Join(getenv("APPDATA"), "gcloud")
+	case goos == "windows" && homeDir(getenv, goos) != "":
+		dir = filepath.Join(homeDir(getenv, goos), "AppData", "Roaming", "gcloud")
+	case goos != "windows" && homeDir(getenv, goos) != "":
+		dir = filepath.Join(homeDir(getenv, goos), ".config", "gcloud")
+	default:
+		return ""
+	}
+	return filepath.Join(dir, "application_default_credentials.json")
 }
 
 func isFirebaseAppID(s string) bool {

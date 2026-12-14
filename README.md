@@ -30,7 +30,10 @@ traces; `gcloud` + `curl` for `traces` / `startup --firebase`. The `firebase` CL
 
 `perfctl anr --app` takes a package name or an alias. The Firebase App ID comes from
 `--firebase-app` or from the registry `$FIREBASE_APPS_FILE` (default
-`~/.config/dallaslabs/firebase-apps.json`). crashctl reads the same file:
+`~/.config/dallaslabs/firebase-apps.json`; on Windows
+`%USERPROFILE%\.config\dallaslabs\firebase-apps.json`, because Windows does not set
+`HOME`). crashctl reads the same file. gcloud ADC is read from `~/.config/gcloud`, or
+from `%APPDATA%\gcloud` on Windows:
 
 ```json
 {"apps": {"overheadview": {

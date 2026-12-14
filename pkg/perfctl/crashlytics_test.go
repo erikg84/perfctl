@@ -270,3 +270,53 @@ func TestDiagFirebaseInformational(t *testing.T) {
 		t.Error("diag cannot pass without credentials")
 	}
 }
+
+func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+func TestWindowsDefaultPaths(t *testing.T) {
+	prof := `C:\Users\erikg`
+	if got, want := appsFilePathFor(envOf(map[string]string{"USERPROFILE": prof}), "windows"), filepath.Join(prof, ".config", "dallaslabs", "firebase-apps.json"); got != want {
+		t.Errorf("windows registry = %q, want %q", got, want)
+	}
+	if got := appsFilePathFor(envOf(map[string]string{"USERPROFILE": prof, AppsFileEnv: `E:\a.json`}), "windows"); got != `E:\a.json` {
+		t.Errorf("override = %q", got)
+	}
+	if got := appsFilePathFor(envOf(map[string]string{}), "windows"); got != "" {
+		t.Errorf("no home = %q", got)
+	}
+	if got := appsFilePathFor(envOf(map[string]string{"HOME": "/home/e", "USERPROFILE": prof}), "linux"); got != "/home/e/.config/dallaslabs/firebase-apps.json" {
+		t.Errorf("linux = %q", got)
+	}
+	if got := homeDir(envOf(map[string]string{"HOME": `D:\msys\e`}), "windows"); got != `D:\msys\e` {
+		t.Errorf("msys HOME fallback = %q", got)
+	}
+	for _, tc := range []struct {
+		goos string
+		env  map[string]string
+		want string
+	}{
+		{"windows", map[string]string{"APPDATA": prof + `\AppData\Roaming`, "USERPROFILE": prof}, filepath.Join(prof+`\AppData\Roaming`, "gcloud", "application_default_credentials.json")},
+		{"windows", map[string]string{"USERPROFILE": prof}, filepath.Join(prof, "AppData", "Roaming", "gcloud", "application_default_credentials.json")},
+		{"windows", map[string]string{"CLOUDSDK_CONFIG": `F:\gc`}, filepath.Join(`F:\gc`, "application_default_credentials.json")},
+		{"windows", map[string]string{}, ""},
+		{"darwin", map[string]string{"HOME": "/Users/e"}, "/Users/e/.config/gcloud/application_default_credentials.json"},
+	} {
+		if got := adcPath(envOf(tc.env), tc.goos); got != tc.want {
+			t.Errorf("adcPath(%s,%v) = %q, want %q", tc.goos, tc.env, got, tc.want)
+		}
+	}
+}
+
+func TestDiagRegistryUsesWindowsHome(t *testing.T) {
+	oldG, oldE := hostGOOS, envGet
+	t.Cleanup(func() { hostGOOS, envGet = oldG, oldE })
+	hostGOOS = "windows"
+	prof := t.TempDir()
+	envGet = envOf(map[string]string{"USERPROFILE": prof})
+	want := filepath.Join(prof, ".config", "dallaslabs", "firebase-apps.json")
+	for _, c := range RunDiag().Checks {
+		if c.Name == "app_registry" && !strings.HasPrefix(c.Detail, want) {
+			t.Errorf("app_registry detail = %q, want prefix %q", c.Detail, want)
+		}
+	}
+}

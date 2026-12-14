@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+- Windows: resolve the default registry and gcloud ADC paths via
+  `%USERPROFILE%` / `%APPDATA%\gcloud` (Windows has no `HOME`), so the default
+  `%USERPROFILE%\.config\dallaslabs\firebase-apps.json` is found without
+  `FIREBASE_APPS_FILE`.
+
 - `anr`: replace the nonexistent `firebase crashlytics:issues:list` subprocess
   with the read-only Crashlytics REST API (`firebasecrashlytics.googleapis.com/v1alpha`,
   as used by firebase-tools' own Crashlytics tools). Stdlib-only auth via

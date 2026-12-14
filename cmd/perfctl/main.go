@@ -185,7 +185,8 @@ Data sources:
 
 App selection: --app takes a package name or a registry alias. The Firebase App
 ID comes from --firebase-app or the registry $FIREBASE_APPS_FILE (default
-~/.config/dallaslabs/firebase-apps.json, shared with crashctl):
+~/.config/dallaslabs/firebase-apps.json, on Windows
+%USERPROFILE%\.config\dallaslabs\firebase-apps.json; shared with crashctl):
   {"apps":{"<alias>":{"android_package":"org.example.app",
     "firebase_project":"<project-id>","firebase_app_id_android":"1:<num>:android:<id>"}}}
 Project: --project, else the registry's firebase_project, else FIREBASE_PROJECT_ID.
